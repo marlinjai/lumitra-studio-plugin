@@ -2,10 +2,10 @@
 name: lumitra-studio
 description: Generate brand-consistent images and video through Lumitra Studio (studio.lumitra.co). Batch prompts to images, mint characters as seven-view identity sheets (front, both sides, back) with an overview picture, create brands with reference images, replace a person in an image or video clip with a cast character (routed by mode, analyzed before any spend, honest about what the still-swap route cannot preserve), and run published recipes (a workflow plus automatic follow-up like character creation). Use when the user wants bulk image generation, a consistent recurring character, branded visuals, AI b-roll, a person replaced in a video clip, or to run a named recipe by slug. Works through the studio_* MCP tools or the HTTP API with LUMITRA_STUDIO_API_KEY.
 license: MIT
-compatibility: Needs LUMITRA_STUDIO_API_KEY in the environment. The MCP path needs Node 20+ (npx). The script path needs bash, curl and jq. All generation calls spend money on the key.
+compatibility: Needs LUMITRA_STUDIO_API_KEY in the environment. The MCP path needs Node.js 22 or later (npx). The script path needs bash, curl and jq. All generation calls spend money on the key.
 metadata:
   author: Lumitra
-  version: "0.22.0"
+  version: "0.22.1"
   homepage: https://studio.lumitra.co
 ---
 
@@ -123,7 +123,7 @@ Stop there and ask what to make next. Minting a character, a batch or any video 
 | `studio_social_list_projects` | The company's Lumitra Social projects (one Instagram account each) and the one this brand went to last. Free. |
 | `studio_composition_send_to_social` | Send the rendered post to Lumitra Social as a draft or scheduled post. Creates a post the planner will publish: confirm project, caption and time with the user first. |
 | `studio_delete_campaign` | Delete a campaign with its shot list and decisions; its images stay in the asset library. The person confirms it in the chat, see "Deleting needs the person's yes". Refused while a shot is still rendering. |
-| `studio_prompts_list` | The organization's saved prompts ("My prompts"), shared by every project: `prompt` (mention tokens such as `@[character:bruno]` included), `mentions`, `settings`, `title`, `usageCount`, `savedByMe`. Newest first or `sort: "most-used"`; page with `limit` and `nextOffset`. Free. |
+| `studio_prompts_list` | The organization's saved prompts ("My prompts"), shared by every project: `prompt` (mention tokens such as `@[character:jane-doe]` included), `mentions`, `settings`, `title`, `usageCount`, `savedByMe`. Newest first or `sort: "most-used"`; page with `limit` and `nextOffset`. Free. |
 | `studio_prompts_save` | Keep a prompt that worked: the text with optional `mentions` and `settings`, or `assetId` to save the recipe that image was made with (anything you also send replaces the copied part). `title` defaults to its first words. The same prompt, mentions and settings saved again return the first one with `alreadySaved: true`. Free. |
 | `studio_prompts_delete` | Delete a saved prompt for everyone in the organization; images made with it stay. The person confirms it in the chat, see "Deleting needs the person's yes". |
 
@@ -167,7 +167,7 @@ POST {base}/api/generate
          "code": "input_not_found", "input": "brandSlug" }
 
 GET {base}/api/v1/jobs/{jobId}
--> { "job": { "status": "succeeded", "costUsd": 0.12, "model": "fal/nano-banana-2-edit", "errorMessage": null },
+-> { "job": { "status": "succeeded", "costUsd": <amount>, "model": "fal/nano-banana-2-edit", "errorMessage": null },
      "resultAsset": { "url": "https://...signed...png" } }
 ```
 
@@ -204,7 +204,7 @@ Manual path (when you want to inspect views before freezing):
 
 Wardrobe variants (workwear, evening wear): one ad-hoc `image-edit` node on the `full-body` reference with a prompt like "change ONLY the clothing to ..., keep face, body and pose identical". Upload the result as an extra `full-body` reference with a descriptive label.
 
-Expect about $1.08 per mint (7 images at about $0.12 each and the 4K overview at about $0.24) for an organization on prepaid credits without a subscription; a run's estimate says the exact figure before anything is spent.
+A mint is eight paid images (seven views and the 4K overview). Read the current price of the two models with `studio_workflow_describe` (`includeModels: true`) before you start and tell the user what the mint will roughly cost. That price is for the default settings, and the 4K overview costs more than one default image, so treat the sum as a floor; the run's `costUsd` afterwards is the exact amount.
 
 ## Brands and references
 
@@ -220,12 +220,12 @@ Same via `studio_create_brand` and `studio_upload_brand_reference`. After that, 
 `studio_generate_image` (and `POST /api/generate`) takes `mentions`: the organization's characters, products and locations to put in the image, in the order the prompt names them, each by its slug.
 
 ```json
-{ "prompt": "Ana wearing the Charcoal Coat at Chalet Alpine, golden hour",
-  "mentions": [ { "kind": "character", "id": "ana" }, { "kind": "product", "id": "coat" }, { "kind": "location", "id": "chalet" } ],
+{ "prompt": "Jane Doe holding the Ceramic Mug at Seaside Cafe, golden hour",
+  "mentions": [ { "kind": "character", "id": "jane-doe" }, { "kind": "product", "id": "ceramic-mug" }, { "kind": "location", "id": "seaside-cafe" } ],
   "model": "fal/nano-banana-2-edit" }
 ```
 
-- The Studio sends each mention's reference images in that order (a character's face and full body, a product's main photo and spare detail views, a location's photos), tells the model in the prompt which image is which, and puts each character's locked description in. Write the names in the prompt the way they are listed; the composer's tokens (`@[character:ana]`) work too and are replaced by the names.
+- The Studio sends each mention's reference images in that order (a character's face and full body, a product's main photo and spare detail views, a location's photos), tells the model in the prompt which image is which, and puts each character's locked description in. Write the names in the prompt the way they are listed; the composer's tokens (`@[character:jane-doe]`) work too and are replaced by the names.
 - Every mention needs at least one reference slot, and attached images keep theirs. Nano Banana 2 Edit and the default (no `model` named) take 8, Seedream Edit 10, Gemini 3 Pro Image and Gemini 3.1 Flash Image on Vertex 14, Gemini 2.5 Flash Image on Vertex 3; a text-only model takes none. With mentions and a `candidateCount` above 1 and no `model`, the Studio uses `fal/nano-banana-2-edit`, which takes 8 and renders up to 4. Too many is refused before anything is spent (`400`, `code: "too_many_references"`): remove a mention or pick a model that takes more. A mention without any reference image is `422` `mention_without_reference`; a slug the organization cannot use is `404` `input_not_found`.
 - References change no price: the image costs what it costs without them.
 - `characterSlug` still works alone; sent together with `mentions`, that character comes first. A character is never sent to a model with no slot left for its references (a text-only model, or attached images that fill the cap): that is refused with `400` `too_many_references` before anything is spent. With `characterSlug`, a `candidateCount` above 1 and no `model`, the Studio uses `fal/nano-banana-2-edit`.
@@ -263,7 +263,7 @@ Inline definition if you run it yourself with `studio_run_workflow` (the swap pr
 }
 ```
 
-Binding kinds: `literal` (value inline), `param` (from `params`), `ref` (another node's output; add `"wrap": "array"` when the target expects an array, as `inputImages` does). About $0.70 per shot per take.
+Binding kinds: `literal` (value inline), `param` (from `params`), `ref` (another node's output; add `"wrap": "array"` when the target expects an array, as `inputImages` does). Every take is two paid generations (the edit and the clip); read their current prices with `studio_workflow_describe` (`includeModels: true`).
 
 ## Authoring workflows (the command model)
 
@@ -330,16 +330,13 @@ An image-to-video model given a start frame and an end frame that disagree inven
 
 ## Cost expectations
 
-| Operation | Typical cost |
-|---|---|
-| Enhance a prompt (`studio_prompt_enhance`) | free |
-| One image (the default model) | about $0.06, and up to $0.18 when the default route falls back to its second provider; about 40 s |
-| Character mint (7 views and the overview) | about $1.08 |
-| Still swap (one edit) | about $0.12 |
-| 5 s image-to-video | about $0.53 (Kling 2.5) to $0.93 (Seedance) |
-| One video shot, one take (swap plus animate) | about $1.05 |
+Prices are not written down here because they change: they depend on the model, its settings (resolution, length, audio) and the organization's plan, and a subscription lowers many of them. Read them live instead, and never quote a remembered figure:
 
-These are Studio's prices for an organization on prepaid credits without a subscription, as of October 2026; a subscription lowers many of them, and an organization on a monthly cap arranged with the Lumitra team has its own amounts. Never quote a figure from this table as what something cost: every job reports its real `costUsd`, which is what the job cost the organization, and for an organization on prepaid credits exactly what left its balance. Sum the `costUsd` values, and always tell the user the total at the end of a batch. Before a batch larger than 20 images or any video work, state the estimate and get a go-ahead.
+- **Before:** `studio_workflow_describe` with `includeModels: true` lists every model of every task with `price`, what one generation costs the organization at the model's default settings. A run at or over the confirmation threshold, and any run priced by a measured clip length, refuses with its `estimate` before anything is spent (see "Spend confirmation" above), and `budgetUsd` on `studio_run_workflow` caps a run at an amount you choose.
+- **After:** every job reports its real `costUsd`, what the job cost the organization (for an organization on prepaid credits, exactly what left its balance). Sum the `costUsd` values, and always tell the user the total at the end of a batch.
+- **Room left:** `studio_get_usage` shows the balance, the daily limit and what was used today; `studio_get_spend` shows what was spent over the last days.
+
+Enhancing a prompt (`studio_prompt_enhance`) is free; authoring, describing and validating workflows is free. Before a batch larger than 20 images or any video work, state the estimate and get a go-ahead.
 
 ## Failure handling
 

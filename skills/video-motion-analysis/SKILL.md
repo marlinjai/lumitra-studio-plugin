@@ -129,7 +129,7 @@ This is the cheapest check available and the most expensive one to skip.
   one; Seedance 1.0 Pro does not.
 - **Seedance 2.x generates audio by default and bills for it.** Pass
   `generateAudio: false` for silent clips destined for an existing edit.
-- **Seedance 2.x bills by token**, so cost scales with resolution as well as
-  duration: `(w * h * seconds * 24) / 1024` at $0.0214 per 1000 tokens. 1080p is
-  2.25x the same clip at 720p. Generate at 720p while iterating on motion; move to
+- **Seedance 2.x is priced by resolution as well as duration**: the price grows
+  with `w * h * seconds`, so 1080p costs 2.25x the same clip at 720p. Read the
+  current price with `studio_workflow_describe` (`includeModels: true`). Generate at 720p while iterating on motion; move to
   1080p only once the motion is approved.
