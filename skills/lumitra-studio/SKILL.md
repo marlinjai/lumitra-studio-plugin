@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs LUMITRA_STUDIO_API_KEY in the environment. The MCP path needs Node.js 22 or later (npx). The script path needs bash, curl and jq. All generation calls spend money on the key.
 metadata:
   author: Lumitra
-  version: "0.22.2"
+  version: "0.22.3"
   homepage: https://studio.lumitra.co
 ---
 
@@ -70,7 +70,7 @@ Stop there and ask what to make next. Minting a character, a batch or any video 
 | **Brand** | A slug plus a style prefix, context text and a library of reference images. Optional: passing `brandSlug` makes the Studio prepend the style and attach the references to that generation, and leaving it out generates without a brand. A slug is unique within one organization, and one that names no brand of yours is refused (`404`, `input_not_found`), never silently ignored. |
 | **Character** | A slug plus a descriptor prompt and a set of frozen reference images by **category**. Passing a character makes the Studio pin identity to those references. You can use the characters your organization owns and the ones another organization shared with everyone (`owned: false`): a shared character can be read and cast in generations but not edited, and its reference images come as Studio addresses, not permanent image URLs (see the tool table). A `characterSlug` you cannot use is refused the same way as an unknown brand. |
 | **Workflow** | A small graph of nodes (`generate-image`, `image-edit`, `image-to-video`, ...). Each node becomes a Job. Runs return per-node result URLs. This is how multi-step recipes (swap then animate) execute server-side. |
-| **Published recipe** | A workflow frozen under a stable public slug, optionally with a declared list of post-run effects (create a character, attach a reference). Run it by slug with `studio_run_published`; the effects fire automatically only if every node succeeds. See "Published recipes" below. |
+| **Published recipe** | A workflow frozen under a stable slug, visible only to the company that published it, optionally with a declared list of post-run effects (create a character, attach a reference). Run it by slug with `studio_run_published`; the effects fire automatically only if every node succeeds. See "Published recipes" below. |
 | **Spend** | A ledger of every Job's `costUsd`, which is what the job cost the organization. `studio_get_spend` reads it; for an organization on prepaid credits its totals are what left the balance. |
 | **Credits / plan / usage** | What limits the organization: a prepaid credit balance with a daily limit (every new organization, with a 15 USD welcome credit once an owner has opened Studio and one is granted, see "What limits spending", and paying Studio's price for each generation), or a monthly USD cap (an organization from before prepaid credits: 20 USD unless the Lumitra team set a plan), plus an optional per-minute rate limit. A generation call is refused with `402` or `429` when one is hit (see "What limits spending" above). `studio_get_usage` reads the current state. |
 
@@ -103,7 +103,7 @@ Stop there and ask what to make next. Minting a character, a batch or any video 
 | `studio_workflow_apply` | Change a saved workflow atomically on top of `baseRevision`. Every refusal is a `{ ok: false, code, hint }` result to act on, not an error. Free. |
 | `studio_workflow_validate` | Dry-run a document or saved workflow with ops and run params before spending anything. |
 | `studio_workflow_screenshot` | Render a saved workflow as a labelled-box-and-wire diagram, the Figma `get_screenshot` equivalent. A diagnostic (is this wired the way I meant), not a pixel-exact preview. `{ savedId }` -> `{ url, width, height }`. Free. |
-| `studio_list_published` | List every published recipe (`slug`, `label`, `hasEffects`). Call this before `studio_run_published` if you don't already know the slug. Free. |
+| `studio_list_published` | List your company's published recipes (`slug`, `label`, `hasEffects`). Call this before `studio_run_published` if you don't already know the slug. Free. |
 | `studio_describe_published` | Read one recipe's frozen definition by slug, so you know what params it needs before running it. Free. |
 | `studio_run_published` | Run a published recipe by slug. `{ slug }` -> `{ runId }`, effects fire automatically on a fully successful run. |
 | `studio_create_project` | Create a project (`name` only; the slug is derived). A project keeps saved workflows, runs, assets and chats together; characters, products, locations, brands and campaigns are shared by every project. |
@@ -293,7 +293,9 @@ If a create comes back as `network_error` or `server_error`, retry it with the `
 
 ## Published recipes
 
-A recipe is a workflow published under a stable public slug (done through the HTTP API or on the canvas, not yet an MCP tool): its document and an optional declared list of post-run effects (create a character, attach a reference, create a brand) are frozen together at publish time.
+A recipe is a workflow published under a stable slug (done through the HTTP API or on the canvas, not yet an MCP tool): its document and an optional declared list of post-run effects (create a character, attach a reference, create a brand) are frozen together at publish time.
+
+A recipe belongs to the company that published it. Your API key lists, reads and runs only its own company's recipes; a slug of another company answers `not_found`, exactly like one that does not exist, and two companies may each have a recipe of the same slug.
 
 1. `studio_list_published` to see what exists (or ask the user for the slug directly).
 2. `studio_describe_published` with the slug to see the frozen definition and its params.
